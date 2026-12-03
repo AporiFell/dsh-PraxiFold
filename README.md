@@ -1,4 +1,4 @@
-# DSH 任务复盘插件（dsh-lessons）
+# DSH 任务复盘插件（dsh-PraxiFold）
 （效果没实验，我只能保证理论上有用）
 
 [English](README_en.md)
