@@ -1,10 +1,16 @@
 # DSH 任务复盘插件（dsh-PraxiFold）
-（效果没实验，我只能保证理论上有用）
 
-[English](README_en.md)
+[![Release v0.3.3](https://img.shields.io/badge/version-v0.3.3-2b7a4b)](https://github.com/AporiFell/dsh-PraxiFold/releases/tag/v0.3.3)
+[![DSH >=0.2.1-rc.5](https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.5-5865F2)](cordis.patch.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+> （效果没实验，我只能保证理论上有用）
+
+[English](README_en.md) · [治理规范](docs/MEMORY-GOVERNANCE.md) · [作用域说明](docs/MEMORY-SCOPES.md) · [任务边界设计](docs/TASK-BOUNDARY-DESIGN.md) · [反思管线](docs/REFLECTION-PIPELINE.md) · [注入与缓存实测](docs/LESSONS-INJECTION.md)
+
 > 让 Agent 在任务结束后复盘，把可复用的经验沉淀下来，并在后续任务中按作用域注入。
 >
-> 运行环境 DeepSeek Harness `0.2.1-rc.5`
+> 运行环境：DeepSeek Harness `>= 0.2.1-rc.5`（当前 bundle/package ID：`dsh-lessons`）
 
 ---
 
@@ -437,7 +443,7 @@ a risk they must know), say just that one thing and nothing else.
 | 与 `missedTaskNudge` 的关系 | **完全独立**。提醒是告知模型「这一轮没有任务边界」；按轮是不依赖模型也产生材料。关掉任何一个不影响另一个 |
 | 空回合 | 没有对话、没有推理、没有失败 → 不产生材料，避免刷屏 |
 | 任务已在开 | 材料会提示该轮同属任务窗口，**不要重复记录同一条经验** |
-| `turnReflectionMode` | `notice`（下一条消息注入，默认）/ `wake`（立刻唤醒补一个回合，会产生额外消耗） |
+| 投递方式 | 固定排入待注入队列，下一次装配时以通知注入（当前 DSH Agent 接口仅暴露 `readonly id`，无 `inject`/`followup` 推送通道，故未设立即唤醒开关） |
 
 #### 漏开任务提醒：只陈述事实，不替模型判断（`missedTaskNudge`，默认开）
 
@@ -626,7 +632,7 @@ turn 63 之后直到会话结束，`task_start` 出现 0 次。
 #### 方式 A：在 DSH 界面中一键安装
 
 1. 打开 DSH，进入 **插件 → 添加插件**。
-2. 输入 `dsh-lessons`（或填入仓库地址 `https://github.com/duahciM/dsh-lessons`），点击 **安装**。
+2. 输入包名 `dsh-lessons`（或填入仓库地址 `https://github.com/AporiFell/dsh-PraxiFold`），点击 **安装**。
 3. 安装完成后点击 **立即启用**。
 
 #### 方式 B：命令行安装
@@ -658,8 +664,7 @@ dsh plugin --profile web add dsh-lessons
         adversarialReview: false                   # 每条经验必须附完整论证（成本高，默认关，见 2.3）
         precedentGate: true                        # 改写先例必须引用真实反例（见 2.3）
         precedentInPrompt: true                    # 把 verified/counter 计数渲染进提示词
-        turnReflection: false                      # 按轮兜底反思，绕过 task 框选（见 2.4）
-        turnReflectionMode: 'notice'               # notice = 下一条消息 / wake = 立刻补一回合
+        turnReflection: false                      # 按轮兜底反思，绕过 task 框选（见 2.4；固定排入下次装配通知队列）
         lessons:
           enabled: true
           maxLessons: 0                            # 0 = 全部注入
@@ -731,29 +736,39 @@ node tools/lessons.mjs check   # 引用完整性 / 状态自洽 / 边界是否�
 
 ---
 
-## 六、文件结构
+## 六、文件结构与文档导航
 
 ```text
-index.js                 插件入口：三个工具 + system prompt 注入 + 事件落盘
+index.js                  插件入口：四个工具 + system prompt 注入 + 事件落盘
+cordis.patch.yml          DSH bundle 默认配置模板
+package.json              包与导出声明（bundle ID: dsh-lessons）
+locale/                   中英文插件标题与描述（en.json / zh.json）
+icon.svg                  插件图标
+LICENSE                   MIT 许可证
 lib/
-  task-model.js          任务记录与参数校验
-  task-context.js        决策轨迹截取（不含工具调用清单）
-  reflection-model.js    反思校验、四分类、冲突声明
-  lessons.js             三层解析/折叠/晋升覆盖/冲突渲染/结构检查
-  writer.js              崩溃安全写入（write + 批量 fsync + 回读校验）
-  classify.js            工具失败信号识别（isError / 非零退出 / 超时 / 信号）
+  task-model.js           任务记录与参数校验
+  task-context.js         决策轨迹截取（不含工具调用清单）
+  reflection-model.js     反思校验、四分类、冲突声明与自我反对结构
+  lessons.js              三层解析/折叠/晋升覆盖/冲突渲染/结构检查
+  instant-notice.js       即时通知渲染与攒批水位判定
+  writer.js               崩溃安全写入（write + 批量 fsync + 回读校验）
+  classify.js             工具失败信号识别（isError / 非零退出 / 超时 / 信号）
 tools/
-  lessons.mjs            经验维护 CLI（list/add/move/remove/check/export/import）
-  deprecate.mjs          deprecated 状态入口
-data/                    运行时创建，不在仓库内
-  tasks.jsonl            任务记录 + 反思
-  lessons/lessons.jsonl  维护的 global / session 条目 + 补丁
-  tool-events.jsonl      工具调用记录（只写不注入）
-  error-events.jsonl     失败记录（只写不注入）
-docs/
-  MEMORY-GOVERNANCE.md   三层治理规范（职责/去重/晋升/冲突/生命周期）
-  MEMORY-SCOPES.md       三域作用域与注入规则
-  TASK-BOUNDARY-DESIGN.md 任务边界层设计
-  REFLECTION-PIPELINE.md 反思生成与持久化
-  LESSONS-INJECTION.md   注入实现与 Prefix Cache 实测
+  lessons.mjs             经验维护 CLI（list/show/add/move/copy/remove/export/import/check）
+  deprecate.mjs           deprecated 状态入口
+data/                     运行时创建，不在仓库内（见 .gitignore）
+  tasks.jsonl             任务记录 + 反思
+  lessons/lessons.jsonl   维护的 global / session 条目 + 补丁
+  tool-events.jsonl       工具调用记录（只写不注入）
+  error-events.jsonl      失败记录（只写不注入）
 ```
+
+### 设计与机制文档
+
+| 文档 | 内容说明 |
+|---|---|
+| [docs/MEMORY-GOVERNANCE.md](docs/MEMORY-GOVERNANCE.md) | 三层治理规范（职责分工、四分类、晋升覆盖、冲突呈现、生命周期与先例原则） |
+| [docs/MEMORY-SCOPES.md](docs/MEMORY-SCOPES.md) | 三类记忆作用域、注入规则、命令行工具与任务边界提示段 |
+| [docs/TASK-BOUNDARY-DESIGN.md](docs/TASK-BOUNDARY-DESIGN.md) | 任务边界层设计、决策轨迹采集规则与状态机 |
+| [docs/REFLECTION-PIPELINE.md](docs/REFLECTION-PIPELINE.md) | 反思生成与持久化管线、schema 约束与标签体系 |
+| [docs/LESSONS-INJECTION.md](docs/LESSONS-INJECTION.md) | 注入实现、Prefix Cache 实测与攒批 + 即时通知改造 |

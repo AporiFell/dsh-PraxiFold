@@ -315,7 +315,7 @@ task.start_seq ─────────────── task.end_seq
 
 ### 8.1 离线自测
 
-`selftest.mjs`：**53/53 通过**。
+`selftest.mjs`（历史开发自测，未随当前发布仓库附带）：**53/53 通过**。
 
 新增/变更的关键断言：
 - 用户消息只收 `kind: "user"`，第一条为 REQUEST、后续为 CORRECTION

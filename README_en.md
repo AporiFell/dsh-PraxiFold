@@ -1,13 +1,16 @@
-# DSH Task Reflection Plugin (`dsh-lessons`)
-*(Effectiveness has not been experimentally proven; I can only guarantee it is useful in theory.)*
+# DSH Task Reflection Plugin (`dsh-PraxiFold`)
 
-(translated by Gemini)
+[![Release v0.3.3](https://img.shields.io/badge/version-v0.3.3-2b7a4b)](https://github.com/AporiFell/dsh-PraxiFold/releases/tag/v0.3.3)
+[![DSH >=0.2.1-rc.5](https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.5-5865F2)](cordis.patch.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[中文](README.md)
+*(Effectiveness has not been experimentally proven; I can only guarantee it is useful in theory. Translated from Chinese by Gemini.)*
+
+[中文](README.md) · [Governance](docs/MEMORY-GOVERNANCE.md) · [Scopes](docs/MEMORY-SCOPES.md) · [Task Boundary](docs/TASK-BOUNDARY-DESIGN.md) · [Reflection Pipeline](docs/REFLECTION-PIPELINE.md) · [Injection & Cache](docs/LESSONS-INJECTION.md)
 
 > Have the Agent reflect after a task ends, distill reusable lessons, and inject them into subsequent tasks by scope.
 >
-> Runtime environment: DeepSeek Harness `0.2.1-rc.5`
+> Runtime environment: DeepSeek Harness `>= 0.2.1-rc.5` (bundle/package ID: `dsh-lessons`)
 
 ---
 
@@ -403,7 +406,7 @@ Other design details:
 | Relationship with `missedTaskNudge` | **Completely independent**. The nudge tells the model "this turn has no task boundary"; per-turn reflection generates materials without relying on the model. Disabling either does not affect the other |
 | Empty turns | No dialogue, no reasoning, no failures → no materials generated, avoiding spam |
 | Task already open | Materials note that the turn belongs to an open task window and instruct **not to record the same lesson twice** |
-| `turnReflectionMode` | `notice` (injected in the next message, default) / `wake` (immediately wakes an extra turn, incurring additional token cost) |
+| Delivery method | Queued for the next prompt assembly via notice injection (current DSH Agent API only exposes `readonly id` without an immediate `inject`/`followup` push channel, so no immediate wake mode switch is exposed) |
 
 #### Missed Task Nudge: Stating Facts Without Judging for the Model (`missedTaskNudge`, on by default)
 
@@ -565,7 +568,7 @@ This is why the README defines "verified as effective" **probabilistically** at 
 #### Method A: One-Click Install in the DSH UI
 
 1. Open DSH and go to **Plugins → Add Plugin**.
-2. Enter `dsh-lessons` (or the repository URL `https://github.com/duahciM/dsh-lessons`) and click **Install**.
+2. Enter the package ID `dsh-lessons` (or the repository URL `https://github.com/AporiFell/dsh-PraxiFold`) and click **Install**.
 3. Once installed, click **Enable Now**.
 
 #### Method B: CLI Installation
@@ -597,8 +600,7 @@ Dependencies: No external services, zero npm dependencies (uses only Node built-
         adversarialReview: false                   # Require full argument per lesson (high cost, off by default; see 2.3)
         precedentGate: true                        # Revising a precedent must cite a real counterexample (see 2.3)
         precedentInPrompt: true                    # Render verified/counter counts into the prompt
-        turnReflection: false                      # Per-turn fallback reflection, bypassing task boundaries (see 2.4)
-        turnReflectionMode: 'notice'               # notice = next message / wake = immediately trigger an extra turn
+        turnReflection: false                      # Per-turn fallback reflection, bypassing task boundaries (see 2.4; queued as next-turn notice)
         lessons:
           enabled: true
           maxLessons: 0                            # 0 = inject all
@@ -666,29 +668,39 @@ node tools/lessons.mjs check   # Reference integrity / status consistency / boun
 
 ---
 
-## 6. File Structure
+## 6. File Structure & Documentation
 
 ```text
-index.js                 Plugin entry point: three tools + system prompt injection + event persistence
+index.js                  Plugin entry point: four tools + system prompt injection + event persistence
+cordis.patch.yml          DSH bundle default configuration template
+package.json              Package & exports manifest (bundle ID: dsh-lessons)
+locale/                   English & Chinese plugin titles/descriptions (en.json / zh.json)
+icon.svg                  Plugin icon
+LICENSE                   MIT License
 lib/
-  task-model.js          Task records and parameter validation
-  task-context.js        Decision trajectory extraction (excluding tool-call inventory)
-  reflection-model.js    Reflection validation, four classifications, conflict declarations
-  lessons.js             Three-tier resolution/folding/promotion override/conflict rendering/structural check
-  writer.js              Crash-safe writer (write + batched fsync + read-back verification)
-  classify.js            Tool failure signal detection (isError / non-zero exit / timeout / signal)
+  task-model.js           Task records and parameter validation
+  task-context.js         Decision trajectory extraction (excluding tool-call inventory)
+  reflection-model.js     Reflection validation, four classifications, conflict & adversarial structures
+  lessons.js              Three-tier resolution/folding/promotion override/conflict rendering/structural check
+  instant-notice.js       Instant notice rendering and batching watermark checks
+  writer.js               Crash-safe writer (write + batched fsync + read-back verification)
+  classify.js             Tool failure signal detection (isError / non-zero exit / timeout / signal)
 tools/
-  lessons.mjs            Lesson maintenance CLI (list/add/move/remove/check/export/import)
-  deprecate.mjs          Entry point for deprecated status
-data/                    Created at runtime, not tracked in repo
-  tasks.jsonl            Task records + reflections
-  lessons/lessons.jsonl  Maintained global / session entries + patches
-  tool-events.jsonl      Tool-call logs (write-only, not injected)
-  error-events.jsonl     Failure logs (write-only, not injected)
-docs/
-  MEMORY-GOVERNANCE.md   Three-tier governance spec (responsibilities/dedup/promotion/conflicts/lifecycle)
-  MEMORY-SCOPES.md       Three-scope visibility and injection rules
-  TASK-BOUNDARY-DESIGN.md Task boundary layer design
-  REFLECTION-PIPELINE.md Reflection generation and persistence
-  LESSONS-INJECTION.md   Injection implementation and Prefix Cache benchmarks
+  lessons.mjs             Lesson maintenance CLI (list/show/add/move/copy/remove/export/import/check)
+  deprecate.mjs           Entry point for deprecated status
+data/                     Created at runtime, not tracked in repo (see .gitignore)
+  tasks.jsonl             Task records + reflections
+  lessons/lessons.jsonl   Maintained global / session entries + patches
+  tool-events.jsonl       Tool-call logs (write-only, not injected)
+  error-events.jsonl      Failure logs (write-only, not injected)
 ```
+
+### Design & Specification Docs (Chinese)
+
+| Document | Topic |
+|---|---|
+| [docs/MEMORY-GOVERNANCE.md](docs/MEMORY-GOVERNANCE.md) | Three-tier governance spec (roles, four classifications, promotion override, conflicts, lifecycle, precedent gate) |
+| [docs/MEMORY-SCOPES.md](docs/MEMORY-SCOPES.md) | Three-scope visibility, injection rules, CLI tools, and task boundary hints |
+| [docs/TASK-BOUNDARY-DESIGN.md](docs/TASK-BOUNDARY-DESIGN.md) | Task boundary layer design, decision trajectory extraction, and state machine |
+| [docs/REFLECTION-PIPELINE.md](docs/REFLECTION-PIPELINE.md) | Reflection generation/persistence pipeline, schema constraints, and labeling |
+| [docs/LESSONS-INJECTION.md](docs/LESSONS-INJECTION.md) | Injection implementation, Prefix Cache benchmarks, and batching + instant notice |

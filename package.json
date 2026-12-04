@@ -42,11 +42,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/duahciM/dsh-lessons.git"
+    "url": "git+https://github.com/AporiFell/dsh-PraxiFold.git"
   },
-  "homepage": "https://github.com/duahciM/dsh-lessons#readme",
+  "homepage": "https://github.com/AporiFell/dsh-PraxiFold#readme",
   "bugs": {
-    "url": "https://github.com/duahciM/dsh-lessons/issues"
+    "url": "https://github.com/AporiFell/dsh-PraxiFold/issues"
   },
   "publishConfig": {
     "access": "public",

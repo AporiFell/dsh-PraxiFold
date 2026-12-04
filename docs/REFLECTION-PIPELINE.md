@@ -125,7 +125,7 @@ metacog:reflection  反思结论                      ← 本步写入
 
 ### 7.1 离线自测
 
-`selftest-reflection.mjs`：**36/36 通过**
+`selftest-reflection.mjs`（历史开发自测，未随当前发布仓库附带）：**36/36 通过**
 
 - 必填与枚举（task_id / assessment / confidence）
 - lesson 字段缺失逐个报错
